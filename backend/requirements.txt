@@ -1,0 +1,13 @@
+scikit-learn==1.6.1
+numpy>=2
+pandas
+imbalanced-learn
+xgboost
+joblib
+torch
+torchvision
+transformers
+fastapi
+uvicorn[standard]
+python-multipart
+pillow
