@@ -3,12 +3,13 @@ This Repo is about the Website UI to classify good or bad in Psychometric Dimens
 
 ## Test simulation app (React + FastAPI)
 
-Upload a website screenshot → scanning screen → Good/Bad result for AE, TRU, US and PROTO,
-predicted by the four models in `Models/`.
+Upload a website screenshot, pick its industry, watch the scanning screen, then get
+Good/Bad for AE, TRU, US and PROTO from **that industry's own models** in `Models/<Domain>/`.
 
 ```
-backend/   FastAPI: ResNet-50 + ViT feature extraction, runs the 4 joblib models
-frontend/  React (Vite): Upload → Scan → Result screens
+backend/   FastAPI: ViT / ResNet-50 / EfficientNet-B0 features, runs the joblib models
+frontend/  React (Vite): Upload -> Scan -> Result screens
+Models/    one folder per industry, plus General (cross-industry)
 ```
 
 ### Run
@@ -24,20 +25,29 @@ cd frontend
 npm install && npm run dev      # open http://localhost:5173
 ```
 
-### Model inputs (read from the joblib files)
+### Models per industry
 
-| Dimension | Model | Features |
-|---|---|---|
-| AE | MLP (scaler → PCA → MLP) | ViT 768 (`vit_0..767`) + 4 domain one-hot |
-| TRU | Random Forest | ResNet-50 2048 (`resnet_0..2047`) + 4 domain one-hot |
-| US | Random Forest | ResNet-50 2048 + 4 domain one-hot |
-| PROTO | XGBoost | ResNet-50 2048 + 4 domain one-hot |
+| Domain | AE | TRU | US | PROTO |
+|---|---|---|---|---|
+| Banks | Logistic Regression · ViT | XGBoost · ViT | XGBoost · ViT | Logistic Regression · ViT |
+| Ecommerce | Random Forest · ResNet-50 | XGBoost · ResNet-50 | XGBoost · ResNet-50 | XGBoost · ViT |
+| Fashion | Random Forest · EfficientNet-B0 | MLP · ResNet-50 | MLP · ResNet-50 | Random Forest · EfficientNet-B0 |
+| Homeware | Random Forest · ResNet-50 | Random Forest · ResNet-50 | Random Forest · ViT | MLP · ResNet-50 |
+| Universities | MLP · ViT | XGBoost · ResNet-50 | XGBoost · EfficientNet-B0 | MLP · ResNet-50 |
+| General | MLP · ViT | Random Forest · ResNet-50 | Random Forest · ResNet-50 | XGBoost · ResNet-50 |
 
-Domains: Banks, Fashion, Homeware, Universities. Class `1` is shown as Good.
+The backend discovers models automatically: drop `<Algo>_<Backbone>_<AE|TRU|US|PROTO>_<variant>.joblib`
+into `Models/<Domain>/` and restart. The backbone is read from the model's feature names
+(`vit_*` 768, `resnet_*` 2048, `efficientnet_*` 1280). General models also take a domain
+one-hot (`domain_Banks`, `domain_Fashion`, `domain_Homeware`, `domain_Universities`); the UI asks
+for the closest industry, or "Other" (all zeros). The Ecommerce models contain two stray
+`Unnamed: …` columns from the training CSV; they are unused by the trees and filled with 0.
+Class `1` is shown as Good.
 
-Feature extractors are assumptions and must match training to give meaningful results:
-`VIT_MODEL` (default `google/vit-base-patch16-224-in21k`, CLS token) and
-`RESNET_WEIGHTS` (default `IMAGENET1K_V2`, global average pool). Override with env vars.
+Feature extractors are assumptions and must match training:
+`VIT_MODEL` (default `google/vit-base-patch16-224-in21k`, CLS token),
+`RESNET_WEIGHTS` (default `IMAGENET1K_V2`) and `EFFICIENTNET_WEIGHTS` (default `IMAGENET1K_V1`),
+both global average pool. Override with env vars.
 
 Notes: classifiers run in a separate process because torch and xgboost's OpenMP runtimes
 deadlock in one process on macOS; torch runs on CPU (`TORCH_DEVICE=mps` to try the GPU).
